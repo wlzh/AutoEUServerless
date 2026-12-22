@@ -28,7 +28,6 @@ jobs:
 
       - name: Run script
         id: run
-        continue-on-error: true # 续期失败也不阻断后面的记录与 keepalive
         env:
           EUSERV_USERNAME: ${{ secrets.EUSERV_USERNAME }}
           EUSERV_PASSWORD: ${{ secrets.EUSERV_PASSWORD }}
@@ -61,3 +60,19 @@ jobs:
           git add RUNS.md
           git commit --allow-empty -m "chore: run record (${{ steps.run.outcome }}) $(date -u +%FT%TZ)"
           git push origin HEAD:${{ github.event.repository.default_branch }}
+
+      - name: Notify failure via Telegram
+        if: failure()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_USER_ID: ${{ secrets.TG_USER_ID }}
+        run: |
+          if [ -z "$TG_BOT_TOKEN" ] || [ -z "$TG_USER_ID" ]; then
+            echo "Telegram secrets not configured, skip notification"
+            exit 0
+          fi
+          MSG="⚠️ EUserv 德机自动续约失败！合同 475292 每月 25 日左右到期，过期不可恢复，请尽快手动续约。日志: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_USER_ID}" \
+            --data-urlencode "text=${MSG}" > /dev/null
+          echo "Telegram failure notification sent"
