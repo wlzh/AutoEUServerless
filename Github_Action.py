@@ -363,6 +363,7 @@ def check(sess_id: str, session: requests.session):
 
     if flag:
         log("[AutoEUServerless] 所有工作完成！尽情享受~")
+    return flag
 
 # 发送 Telegram 通知
 def telegram():
@@ -438,7 +439,7 @@ def get_mail_pin(
             _, message_numbers = imap.search(None, "UNSEEN")
 
             # 限制检查的邮件数量
-            message_numbers = message_numbers[0].split()[:max_mails]
+            message_numbers = message_numbers[0].split()[::-1][:max_mails]  # 最新邮件优先，避免读到上次运行留下的旧 PIN
             if not message_numbers:
                 time.sleep(2)  # 没有未读邮件，等待后重试
                 continue
@@ -510,30 +511,36 @@ def main_handler(event, context):
     if len(user_list) != len(passwd_list):
         log("[AutoEUServerless] 用户名和密码数量不匹配!")
         exit(1)
+    failed = False
     for i in range(len(user_list)):
         print("*" * 30)
         log("[AutoEUServerless] 正在续费第 %d 个账号" % (i + 1))
         sessid, s = login(user_list[i], passwd_list[i])
         if sessid == "-1":
             log("[AutoEUServerless] 第 %d 个账号登陆失败，请检查登录信息" % (i + 1))
+            failed = True
             continue
         SERVERS = get_servers(sessid, s)
         log("[AutoEUServerless] 检测到第 {} 个账号有 {} 台 VPS，正在尝试续期".format(i + 1, len(SERVERS)))
         for k, v in SERVERS.items():
             if v:
                 if not renew(sessid, s, passwd_list[i], k ):
+                    failed = True
                     log("[AutoEUServerless] ServerID: %s 续订错误!" % k)
                 else:
                     log("[AutoEUServerless] ServerID: %s 已成功续订!" % k)
             else:
                 log("[AutoEUServerless] ServerID: %s 无需更新" % k)
         time.sleep(15)
-        check(sessid, s)
+        if not check(sessid, s):
+            failed = True
         time.sleep(5)
 
     # 发送 Telegram 通知
     if TG_BOT_TOKEN and TG_USER_ID and TG_API_HOST:
         telegram()
+    if failed:
+        exit(1)
 
     print("*" * 30)
 
