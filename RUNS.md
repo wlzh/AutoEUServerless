@@ -73,3 +73,11 @@ Only sanitized GitHub Actions metadata is recorded here. Script stdout/stderr is
 - ref: main
 - commit: 1b59da5c3543c2a346d4427130ff0e4bd38f5f65
 - log: https://github.com/wlzh/AutoEUServerless/actions/runs/50951015301
+
+## 2026-12-22T02:11:08Z | renewal: failure
+- event: workflow_dispatch
+- run_id: 50951327696
+- run_attempt: 1
+- ref: main
+- commit: 573abb36b516c0af9118cf144c5cecc7f54b0f35
+- log: https://github.com/wlzh/AutoEUServerless/actions/runs/50951327696
