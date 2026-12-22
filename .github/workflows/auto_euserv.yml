@@ -26,6 +26,14 @@ jobs:
         run: |
           pip install requests beautifulsoup4
 
+      - name: Build CA bundle for EUserv chain
+        run: |
+          curl -fsSL https://letsencrypt.org/certs/gen-y/int-yr1.pem -o /tmp/int-yr1.pem
+          curl -fsSL https://letsencrypt.org/certs/gen-y/int-yr2.pem -o /tmp/int-yr2.pem
+          curl -fsSL https://letsencrypt.org/certs/gen-y/root-yr-by-x1.pem -o /tmp/root-yr-by-x1.pem
+          cat "$(python -c 'import certifi; print(certifi.where())')" /tmp/int-yr1.pem /tmp/int-yr2.pem /tmp/root-yr-by-x1.pem > /tmp/ca-bundle.pem
+          echo "CA bundle built: $(grep -c 'BEGIN CERTIFICATE' /tmp/ca-bundle.pem) certs"
+
       - name: Run script
         id: run
         env:
@@ -38,6 +46,7 @@ jobs:
           IMAP_SERVER: ${{ secrets.IMAP_SERVER }}
           MAIL_ADDRESS: ${{ secrets.MAIL_ADDRESS }}
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          REQUESTS_CA_BUNDLE: /tmp/ca-bundle.pem
         run: |
           set -o pipefail
           python Github_Action.py 2>&1 | tee /tmp/run.log
@@ -71,7 +80,7 @@ jobs:
             echo "Telegram secrets not configured, skip notification"
             exit 0
           fi
-          MSG="⚠️ EUserv 德机自动续约失败！合同 475292 每月 25 日左右到期，过期不可恢复，请尽快手动续约。日志: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          MSG="⚠️ EUserv 德机自动续约失败！合同 475292 每月 25 日左右到期，过期不可恢复，请尽快修复脚本自动化续约。日志: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           curl -sS -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TG_USER_ID}" \
             --data-urlencode "text=${MSG}" > /dev/null
